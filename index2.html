@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Регистрация и вход</title>
+</head>
+<body>
+  <h1>Аккаунт</h1>
+
+  <form id="auth-form">
+    <label>
+      Имя (для регистрации):
+      <input name="name" maxlength="100" autocomplete="name">
+    </label>
+
+    <label>
+      Email:
+      <input name="email" type="email" required autocomplete="email">
+    </label>
+
+    <label>
+      Пароль:
+      <input name="password" type="password" required autocomplete="current-password">
+    </label>
+
+    <button type="submit" name="action" value="signup">Sign up</button>
+    <button type="submit" name="action" value="signin">Sign in</button>
+  </form>
+
+  <button id="signout-button" type="button" hidden>Sign out</button>
+
+  <p id="message" role="status"></p>
+  <p id="user-info"></p>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const { createClient } = window.supabase;
+
+    const client = createClient(
+      'https://qppbkhwggnbqacltgwez.supabase.co',
+      'sb_publishable_XfGe9snN07-4-kCKY1DNtQ_qB2d61G8'
+    );
+
+    const form = document.getElementById('auth-form');
+    const message = document.getElementById('message');
+    const userInfo = document.getElementById('user-info');
+    const signoutButton = document.getElementById('signout-button');
+
+    function showSession(session) {
+      const user = session?.user;
+
+      if (user) {
+        const name = user.user_metadata?.name;
+        userInfo.textContent = `Вошли как: ${name || user.email}`;
+        signoutButton.hidden = false;
+      } else {
+        userInfo.textContent = 'Вы не вошли.';
+        signoutButton.hidden = true;
+      }
+    }
+
+    // Показываем состояние входа при загрузке и после изменений авторизации.
+    client.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        message.textContent = 'Ошибка проверки сессии: ' + error.message;
+        return;
+      }
+      showSession(data.session);
+    });
+
+    client.auth.onAuthStateChange((_event, session) => {
+      showSession(session);
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const action = event.submitter.value;
+      const fields = new FormData(form);
+      const name = fields.get('name').trim();
+      const email = fields.get('email').trim();
+      const password = fields.get('password');
+
+      message.textContent = '';
+
+      if (action === 'signup') {
+        if (!name) {
+          message.textContent = 'Для регистрации укажите имя.';
+          return;
+        }
+
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { name }
+          }
+        });
+
+        if (error) {
+          message.textContent = 'Ошибка регистрации: ' + error.message;
+          return;
+        }
+
+        message.textContent = data.session
+          ? 'Аккаунт создан — вы вошли.'
+          : 'Аккаунт создан. Проверьте почту и подтвердите регистрацию.';
+      } else {
+        const { error } = await client.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) {
+          message.textContent = 'Ошибка входа: ' + error.message;
+          return;
+        }
+
+        message.textContent = 'Вы вошли.';
+      }
+    });
+
+    signoutButton.addEventListener('click', async () => {
+      const { error } = await client.auth.signOut();
+
+      if (error) {
+        message.textContent = 'Ошибка выхода: ' + error.message;
+        return;
+      }
+
+      message.textContent = 'Вы вышли из аккаунта.';
+    });
+  </script>
+</body>
+</html>

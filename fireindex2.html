@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Firebase RTDB - Insert/Select & Auth</title>
+    <!-- Подключаем Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+</head>
+<body>
+    <h2>Управление данными и авторизация</h2>
+
+    <!-- Блок авторизации -->
+    <fieldset style="margin-bottom: 15px;">
+        <legend>Авторизация (Google / GitHub)</legend>
+        <div id="authStatus">Вы не вошли в систему</div>
+        <div style="margin-top: 10px;">
+            <button onclick="loginGoogle()">Войти через Google</button>
+            <button onclick="loginGithub()">Войти через GitHub</button>
+            <button id="btnOut" onclick="logout()" style="display:none; margin-left: 10px;">Выйти</button>
+        </div>
+    </fieldset>
+
+    <!-- Форма для добавления данных (Insert) -->
+    <fieldset style="margin-bottom: 15px;">
+        <legend>Добавить запись (Insert)</legend>
+        <input type="text" id="insertId" placeholder="ID (например, user_1)">
+        <input type="text" id="insertName" placeholder="Имя пользователя">
+        <button onclick="insertData()">Сохранить</button>
+    </fieldset>
+
+    <!-- Форма для чтения данных (Select) -->
+    <fieldset>
+        <legend>Найти запись (Select)</legend>
+        <input type="text" id="selectId" placeholder="Введите ID для поиска">
+        <button onclick="selectData()">Найти</button>
+        <p>Результат: <strong id="searchResult">Данные не запрошены</strong></p>
+    </fieldset>
+
+    <script>
+        const firebaseConfig = {
+    apiKey: "AIzaSyC3duLV5WXUcajyDKj88JiaDKaXCpe9lEs",
+    authDomain: "lizaa-3882a.firebaseapp.com",
+    databaseURL: "https://lizaa-3882a-default-rtdb.firebaseio.com"
+};
+
+        // Инициализируем Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const auth = firebase.auth();
+
+        // Отслеживание состояния входа
+        auth.onAuthStateChanged((user) => {
+            const statusEl = document.getElementById("authStatus");
+            const outBtn = document.getElementById("btnOut");
+            if (user) {
+                statusEl.innerHTML = `Вы вошли как: <strong>${user.displayName || user.email || 'Пользователь'}</strong>`;
+                outBtn.style.display = "inline-block";
+            } else {
+                statusEl.innerHTML = "Вы не вошли в систему";
+                outBtn.style.display = "none";
+            }
+        });
+      
+        // Вход через Google
+        function loginGoogle() {
+            auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
+                .catch((e) => alert("Ошибка Google: " + e.message));
+        }
+
+        // Вход через GitHub
+        function loginGithub() {
+            auth.signInWithPopup(new firebase.auth.GithubAuthProvider())
+                .catch((e) => alert("Ошибка GitHub: " + e.message));
+        }
+
+        // Выход из аккаунта
+        function logout() {
+            auth.signOut().catch((e) => console.error(e));
+        }
+
+        // Функция сохранения данных
+        function insertData() {
+            const id = document.getElementById("insertId").value.trim();
+            const name = document.getElementById("insertName").value.trim();
+            if (!id || !name) return alert("Заполните все поля!");
+
+            database.ref("users/" + id).set({ username: name })
+                .then(() => {
+                    alert("Данные успешно сохранены!");
+                    document.getElementById("insertId").value = "";
+                    document.getElementById("insertName").value = "";
+                }).catch((e) => alert("Ошибка сохранения: " + e.message));
+        }
+
+        // Функция чтения данных
+        function selectData() {
+            const id = document.getElementById("selectId").value.trim();
+            const resultEl = document.getElementById("searchResult");
+            if (!id) return alert("Введите ID!");
+
+            database.ref("users/" + id).once("value").then((snap) => {
+                resultEl.innerText = snap.exists() ? snap.val().username : "Запись с таким ID не найдена";
+            }).catch((e) => resultEl.innerText = "Ошибка поиска: " + e.message);
+        }
+    </script>
+</body>
+</html>

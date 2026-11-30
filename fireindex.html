@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Firebase RTDB - Insert/Select</title>
+    <!-- Подключаем Firebase SDK (Compat-версию для работы через обычный JS) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body>
+    <h2>Управление данными в Realtime Database</h2>
+
+    <!-- Форма для добавления данных (Insert) -->
+    <fieldset style="margin-bottom: 15px;">
+        <legend>Добавить запись (Insert)</legend>
+        <input type="text" id="insertId" placeholder="ID (например, user_1)">
+        <input type="text" id="insertName" placeholder="Имя пользователя">
+        <button onclick="insertData()">Сохранить</button>
+    </fieldset>
+
+    <!-- Форма для чтения данных (Select) -->
+    <fieldset>
+        <legend>Найти запись (Select)</legend>
+        <input type="text" id="selectId" placeholder="Введите ID для поиска">
+        <button onclick="selectData()">Найти</button>
+        <p>Результат: <strong id="searchResult">Данные не запрошены</strong></p>
+    </fieldset>
+
+    <script>
+        // Конфигурация вашего проекта lizaa-3882a
+        const firebaseConfig = {
+            databaseURL: "https://lizaa-3882a-default-rtdb.firebaseio.com"
+        };
+
+        // Инициализируем Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // Функция сохранения данных (Insert)
+        function insertData() {
+            const id = document.getElementById("insertId").value.trim();
+            const name = document.getElementById("insertName").value.trim();
+
+            if (!id || !name) {
+                alert("Заполните все поля!");
+                return;
+            }
+
+            // Запись в узел "users/ID"
+            database.ref("users/" + id).set({
+                username: name
+            }).then(() => {
+                alert("Данные успешно сохранены!");
+                document.getElementById("insertId").value = "";
+                document.getElementById("insertName").value = "";
+            }).catch((error) => {
+                console.error("Ошибка сохранения:", error);
+                alert("Ошибка: " + error.message);
+            });
+        }
+
+        // Функция чтения данных (Select)
+        function selectData() {
+            const id = document.getElementById("selectId").value.trim();
+            const resultEl = document.getElementById("searchResult");
+
+            if (!id) {
+                alert("Введите ID для поиска!");
+                return;
+            }
+
+            // Чтение из узла "users/ID" один раз
+            database.ref("users/" + id).once("value").then((snapshot) => {
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    resultEl.innerText = data.username;
+                } else {
+                    resultEl.innerText = "Запись с таким ID не найдена";
+                }
+            }).catch((error) => {
+                console.error("Ошибка чтения:", error);
+                resultEl.innerText = "Ошибка поиска: " + error.message;
+            });
+        }
+    </script>
+</body>
+</html>

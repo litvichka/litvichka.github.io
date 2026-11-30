@@ -1,5 +1,85 @@
-<style>
-  a { font-size:30pt; color:green;}
-</style>
-<a href="build/web">Flutter</a>
-<a href="firebase/">Firebase</a>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users</title>
+</head>
+<body>
+  <form id="user-form">
+    <label>
+      Имя:
+      <input name="name" required maxlength="100">
+    </label>
+	<label>
+	  Пароль:
+	  <input name="password" type="password">
+	</label>
+    <button type="submit">Добавить</button>
+  </form>
+
+  <p id="message" role="status"></p>
+  <ul id="users-list"></ul>
+
+  <!-- SDK доступен как window.supabase; ES-модули не используются -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const { createClient } = window.supabase;
+
+    const client = createClient(
+      'https://qppbkhwggnbqacltgwez.supabase.co',
+      'sb_publishable_XfGe9snN07-4-kCKY1DNtQ_qB2d61G8'
+    );
+
+    const form = document.getElementById('user-form');
+    const list = document.getElementById('users-list');
+    const message = document.getElementById('message');
+
+    async function loadUsers() {
+      message.textContent = 'Загружаю…';
+
+      const { data, error } = await client
+        .from('users')
+        .select('name');
+
+      if (error) {
+        message.textContent = 'Ошибка загрузки: ' + error.message;
+        return;
+      }
+
+      list.replaceChildren();
+
+      for (const user of data) {
+        const item = document.createElement('li');
+        item.textContent = user.name ?? '';
+        list.appendChild(item);
+      }
+
+      message.textContent = `Записей: ${data.length}`;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+	  const formData = new FormData(form);
+      const name = new FormData(form).get('name').trim();
+	  const password = formData.get('password');
+      if (!name) return;
+
+      const { error } = await client
+        .from('users')
+        .insert({ name: name, 
+          password: password  });
+
+      if (error) {
+        message.textContent = 'Ошибка добавления: ' + error.message;
+        return;
+      }
+
+      form.reset();
+      await loadUsers();
+    });
+
+    loadUsers();
+  </script>
+</body>
+</html>
