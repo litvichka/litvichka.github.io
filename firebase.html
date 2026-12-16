@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Вход и сохранение токена</title>
+  <!-- Импортируем модули Firebase (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+</head>
+<body style="font-family: Arial, sans-serif; text-align: center; padding-top: 50px;">
+  <h1>Авторизация и сохранение токена</h1>
+  
+  <!-- Кнопки входа -->
+  <div id="auth-section">
+    <button id="btn-google" style="padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; background: #db4437; color: white; border: none; border-radius: 4px;">Войти через Google</button>
+    <button id="btn-github" style="padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; background: #333; color: white; border: none; border-radius: 4px;">Войти через GitHub</button>
+  </div>
+
+  <!-- Информация о вошедшем пользователе -->
+  <div id="user-info" style="display: none; margin-top: 20px;">
+    <h3>Вы вошли как: <span id="user-name"></span></h3>
+    <p>Ваш UID: <span id="user-uid" style="font-family: monospace; background: #eee; padding: 2px 6px;"></span></p>
+    <button id="btn-logout" style="padding: 5px 10px; cursor: pointer;">Выйти из аккаунта</button>
+  </div>
+
+  <p id="status" style="margin-top: 20px; color: blue; font-size: 16px;"></p>
+
+  <script>
+    // Конфигурация вашего проекта lizaa-3882a
+    const firebaseConfig = {
+      apiKey: "AIzaSyC3duLV5WXUcajyDKj88JiaDKaXCpe9lEs",
+      authDomain: "lizaa-3882a.firebaseapp.com",
+      projectId: "lizaa-3882a",
+      storageBucket: "lizaa-3882a.appspot.com",
+      messagingSenderId: "112984586052",
+      appId: "1:112984586052:web:7a4489d6016d05e857c911"
+    };
+
+    // Инициализация
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const database = firebase.database();
+
+    // Токен для сохранения
+    const myToken = "cOJSL-74445zYqxN0_Fido:APA91bEds9dJLD3X6kwXjYca7xLmxu9Auo_i4bUyF4tf8JRRMsY9l8teqcUyv6CxXTeTd5grx5lk3QGH2KutlXRICnqwOe1CywZ_-zwA_1DEPullhf-uX_k";
+
+    const authSection = document.getElementById('auth-section');
+    const userInfo = document.getElementById('user-info');
+    const userNameSpan = document.getElementById('user-name');
+    const userUidSpan = document.getElementById('user-uid');
+    const statusText = document.getElementById('status');
+
+    // Слушатель состояния авторизации
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        // Пользователь вошел в систему
+        authSection.style.display = 'none';
+        userInfo.style.display = 'block';
+        userNameSpan.innerText = user.displayName || user.email;
+        userUidSpan.innerText = user.uid;
+        statusText.innerText = 'Сохраняем токен под вашим UID...';
+
+        // Сохраняем токен в ветку /users/{uid}
+        database.ref('users/' + user.uid).set({
+          token: myToken,
+          email: user.email,
+          name: user.displayName,
+          updatedAt: firebase.database.ServerValue.TIMESTAMP
+        })
+        .then(() => {
+          statusText.innerHTML = '<span style="color: green; font-weight: bold;">Успех! Токен привязан к вашему UID и сохранен в БД!</span>';
+        })
+        .catch((err) => {
+          statusText.innerText = 'Ошибка записи в БД: ' + err.message;
+        });
+      } else {
+        // Пользователь вышел
+        authSection.style.display = 'block';
+        userInfo.style.display = 'none';
+        statusText.innerText = 'Пожалуйста, авторизуйтесь для привязки токена.';
+      }
+    });
+
+    // Вход через Google
+    document.getElementById('btn-google').addEventListener('click', () => {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider).catch(err => {
+        statusText.innerText = 'Ошибка входа Google: ' + err.message;
+      });
+    });
+
+    // Вход через GitHub
+    document.getElementById('btn-github').addEventListener('click', () => {
+      const provider = new firebase.auth.GithubAuthProvider();
+      auth.signInWithPopup(provider).catch(err => {
+        statusText.innerText = 'Ошибка входа GitHub: ' + err.message;
+      });
+    });
+
+    // Выход
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      auth.signOut();
+    });
+  </script>
+</body>
+</html>
