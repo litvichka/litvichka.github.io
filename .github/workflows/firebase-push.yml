@@ -1,0 +1,103 @@
+name: Firebase RTDB Stats & Push
+
+on:
+  workflow_dispatch:
+    inputs:
+      send_push:
+        description: 'Отправить пуш всем? (true/false)'
+        required: true
+        default: 'false'
+      title:
+        description: 'Заголовок пуша'
+        required: false
+        default: 'Привет!'
+      body:
+        description: 'Текст пуша'
+        required: false
+        default: 'Новое уведомление на сайте'
+  schedule:
+    - cron: "0 9 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  stats-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Firebase Admin SDK
+        run: pip install firebase-admin
+
+      - name: Count users and optionally send push
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DATABASE_URL: "https://lizaa-3882a-default-rtdb.firebaseio.com/"
+          SEND_PUSH: ${{ github.event.inputs.send_push }}
+          PUSH_TITLE: ${{ github.event.inputs.title }}
+          PUSH_BODY: ${{ github.event.inputs.body }}
+        run: |
+          python - <<'PY'
+          import os, json
+          import firebase_admin
+          from firebase_admin import credentials, db, messaging
+
+          key = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
+          cred = credentials.Certificate(key)
+          firebase_admin.initialize_app(cred, {
+              "databaseURL": os.environ["DATABASE_URL"]
+          })
+
+          users = db.reference("users").get() or {}
+          count = len(users)
+
+          tokens = []
+          for uid, data in users.items():
+              if isinstance(data, dict) and data.get("token"):
+                  tokens.append(data["token"])
+          tokens = list(set(tokens))
+
+          print(f"Пользователей: {count}, уникальных токенов: {len(tokens)}")
+
+          os.makedirs("stats", exist_ok=True)
+          with open("stats/db-stats.md", "w", encoding="utf-8") as f:
+              f.write("# Firebase Realtime DB Stats\n\n")
+              f.write("| Collection | Users | Tokens |\n")
+              f.write("|---|---|---|\n")
+              f.write(f"| users | {count} | {len(tokens)} |\n")
+
+          if os.environ.get("SEND_PUSH") == "true" and tokens:
+              title = os.environ.get("PUSH_TITLE") or "Уведомление"
+              body = os.environ.get("PUSH_BODY") or "Текст"
+              for i in range(0, len(tokens), 500):
+                  batch = tokens[i:i+500]
+                  messages = [
+                      messaging.Message(
+                          data={"title": title, "body": body},
+                          token=t
+                      ) for t in batch
+                  ]
+                  resp = messaging.send_each(messages)
+                  print(f"Батч {i//500 + 1}: успешно {resp.success_count}, ошибок {resp.failure_count}")
+          else:
+              print("Рассылка не запущена (send_push != true или нет токенов).")
+          PY
+
+      - name: Commit and push stats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats/db-stats.md
+          if git diff --cached --quiet; then
+            echo "Статистика не изменилась"
+          else
+            git commit -m "Update DB stats [skip ci]"
+            git push
+          fi
