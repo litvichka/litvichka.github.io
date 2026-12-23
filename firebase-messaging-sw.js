@@ -1,12 +1,10 @@
-// public/firebase-messaging-sw.js
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
-// Инициализируйте Firebase внутри Service Worker.
-// Возьмите эти данные из Настроек проекта в консоли Firebase
 firebase.initializeApp({
   apiKey: "AIzaSyC3duLV5WXUcajyDKj88JiaDKaXCpe9lEs",
   authDomain: "lizaa-3882a.firebaseapp.com",
+  databaseURL: "https://lizaa-3882a-default-rtdb.firebaseio.com/",
   projectId: "lizaa-3882a",
   storageBucket: "lizaa-3882a.appspot.com",
   messagingSenderId: "112984586052",
@@ -15,13 +13,14 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// Этот метод срабатывает, когда сайт закрыт, но приходит уведомление
 messaging.onBackgroundMessage((payload) => {
-  console.log('Получено фоновое сообщение:', payload);
-  const notificationTitle = payload.notification.title;
-  const notificationOptions = {
-    body: payload.notification.body,
-  };
+  console.log('Фоновое сообщение:', payload);
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  const title = (payload.data && payload.data.title) || (payload.notification && payload.notification.title) || 'Уведомление';
+  const body = (payload.data && payload.data.body) || (payload.notification && payload.notification.body) || '';
+
+  self.registration.showNotification(title, {
+    body: body,
+    icon: '/icon.png' // если есть иконка, иначе можно удалить строку
+  });
 });
